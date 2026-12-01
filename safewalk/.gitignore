@@ -52,3 +52,7 @@ lib/config/api_keys.dart
 
 config.local.json
 .firebase/
+
+# Evidencias de demostración y caché de las herramientas
+demo/output/
+tools/__pycache__/
