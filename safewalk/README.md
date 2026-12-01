@@ -17,7 +17,14 @@ La app ya contiene la configuración del proyecto `safewalk-fb1e9` para Android 
 
 1. En Firebase Console, habilitar Authentication → Email/Password (y Google si se utilizará ese proveedor).
 2. Crear la base **Cloud Firestore**, con ID `(default)`, si todavía no existe. Elegir la región del equipo. Usar modo producción.
-3. Publicar el contenido de `firestore.rules` en Firestore → Reglas. También se puede ejecutar, desde esta carpeta con Firebase CLI y una cuenta autorizada:
+3. Publicar el contenido de `firestore.rules` en Firestore → Reglas. También se puede hacer con Firebase CLI y una cuenta con acceso al proyecto (Firebase Console → Configuración del proyecto → Usuarios y permisos). Instalar la CLI e iniciar sesión una sola vez (requiere Node.js):
+
+   ```bash
+   npm install -g firebase-tools
+   firebase login
+   ```
+
+   Después, desde esta carpeta:
 
    ```bash
    firebase deploy --only firestore:rules --project safewalk-fb1e9
@@ -72,7 +79,11 @@ flutter run --dart-define-from-file=config.local.json
 
 Con varios dispositivos conectados, elegir uno con `flutter devices` y agregar `-d <id>`.
 
-Sin `--dart-define-from-file` la app también inicia, pero sin clave: la búsqueda y las rutas mostrarán el mensaje de configuración.
+Sin `--dart-define-from-file` la app también inicia, pero sin clave: la búsqueda y las rutas mostrarán el mensaje de configuración. Es lo que pasa al usar el botón Run del IDE sin la configuración del paso 4.
+
+`--dart-define-from-file` también acepta un archivo `.env` (una línea `ORS_API_KEY=TU_CLAVE`). El proyecto usa `config.local.json` porque ya está en `.gitignore` y en la configuración del IDE; si alguien prefiere `.env`, debe agregarlo a `.gitignore` antes de crearlo. No se usa `flutter_dotenv`: empaqueta el archivo dentro de la app y no la hace más segura.
+
+**Ubicación en el emulador de Android:** el emulador inicia en California, así que una ruta hacia Guadalajara mide miles de kilómetros. Antes de iniciar un trayecto, abrir **⋯ (Extended controls) → Location**, buscar un punto cercano al destino y tocar **Set location**.
 
 ### 4. Ejecutar desde el IDE con la misma configuración
 
@@ -189,15 +200,17 @@ La app incluye un visor web en `tracking/` para compartir el trayecto desde la a
 
 El enlace es una credencial temporal: cualquier persona que lo reciba puede leer la ubicación mientras esté activo. Usa un identificador aleatorio de 256 bits en el fragmento de la URL. No permite listar sesiones ni contiene teléfono, correo o nombre del contacto. Las colecciones privadas `users/{uid}` siguen restringidas a su propietario.
 
+**Finalizar SafeWalk** guarda el trayecto en `users/{uid}/trips` y espera como máximo 10 segundos la confirmación del servidor. Si no llega a tiempo, la app regresa a Home y avisa que el trayecto quedó guardado en el teléfono; Firestore lo sube cuando hay conexión. Si Firestore lo rechaza (por ejemplo, reglas sin publicar), muestra el error y permite reintentar.
+
 En modo depuración (`flutter run` normal) aparece el botón **Simular fuera de ruta** para probar la alerta sin caminar; no aparece en compilaciones `--release`.
 
 ### Publicar el visor
 
-Se preparó la configuración; **no se han desplegado los cambios**. Antes de probar el enlace en otro teléfono:
+Compartir el viaje necesita que las reglas de `firestore.rules` (colección `liveTrips`) y el visor de `tracking/` estén publicados. Si no lo están, al tocar **Compartir viaje** aparece *"No se pudo compartir. Revisa la configuración de Firebase Hosting y las reglas."* Para publicarlos:
 
 1. Habilitar Firebase Hosting estático en el proyecto `safewalk-fb1e9`. No requiere App Hosting ni Cloud Functions.
 2. Si el proyecto no tiene una app Web, registrarla en Configuración del proyecto; el visor usa `/__/firebase/init.json`, provisto por Hosting.
-3. Con Firebase CLI y una cuenta autorizada, desde esta carpeta:
+3. Con Firebase CLI (ver **Configurar Firebase**) y una cuenta autorizada, desde esta carpeta:
 
    ```bash
    firebase deploy --only firestore:rules,hosting --project safewalk-fb1e9
