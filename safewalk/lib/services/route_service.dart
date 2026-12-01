@@ -1,10 +1,8 @@
-import 'dart:convert';
 import 'dart:math';
 
-import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
-import '../config/app_config.dart';
+import 'ors_client.dart';
 
 class WalkingRoute {
   const WalkingRoute({
@@ -63,45 +61,64 @@ class WalkingRoute {
 }
 
 class RouteService {
-  static const _url =
-      'https://api.heigit.org/openrouteservice/v2/directions/foot-walking/geojson';
+  static final _url = Uri.parse(
+    'https://api.heigit.org/openrouteservice/v2/directions/foot-walking/geojson',
+  );
 
-  static Future<WalkingRoute> walkingRoute(LatLng from, LatLng to) async {
-    AppConfig.requireRouteKey();
-    final response = await http
-        .post(
-          Uri.parse(_url),
-          headers: {
-            'Authorization': AppConfig.orsApiKey,
-            'Content-Type': 'application/json',
-            'Accept': 'application/geo+json',
-          },
-          body: jsonEncode({
-            // OpenRouteService usa el orden [longitud, latitud].
-            'coordinates': [
-              [from.longitude, from.latitude],
-              [to.longitude, to.latitude],
-            ],
-          }),
-        )
-        .timeout(const Duration(seconds: 20));
+  static const _notFound =
+      'No encontramos una ruta a pie hacia ese destino. Prueba con otro destino.';
 
-    if (response.statusCode != 200) {
-      throw Exception('No se pudo calcular la ruta (${response.statusCode}).');
-    }
-
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
-    final feature = (data['features'] as List).first as Map<String, dynamic>;
-    final coordinates = feature['geometry']['coordinates'] as List;
-    final summary = feature['properties']['summary'] as Map<String, dynamic>;
-
-    return WalkingRoute(
-      points: [
-        for (final point in coordinates)
-          LatLng((point[1] as num).toDouble(), (point[0] as num).toDouble()),
-      ],
-      distanceMeters: (summary['distance'] as num? ?? 0).toDouble(),
-      durationSeconds: (summary['duration'] as num? ?? 0).toDouble(),
+  static Future<WalkingRoute> walkingRoute(
+    LatLng from,
+    LatLng to, {
+    OrsClient? client,
+  }) async {
+    final data = await (client ?? OrsClient()).postJson(
+      _url,
+      {
+        // OpenRouteService usa el orden [longitud, latitud].
+        'coordinates': [
+          [from.longitude, from.latitude],
+          [to.longitude, to.latitude],
+        ],
+      },
+      notFound: _notFound,
     );
+    return parse(data);
+  }
+
+  /// Convierte la respuesta GeoJSON. Si viene vacía o incompleta se lanza un
+  /// error: nunca se inventa una ruta.
+  static WalkingRoute parse(Map<String, dynamic> data) {
+    final features = data['features'];
+    if (features is! List) throw OrsClient.badResponse;
+    if (features.isEmpty) {
+      throw const OrsException(OrsFailure.notFound, _notFound);
+    }
+    try {
+      final feature = features.first as Map<String, dynamic>;
+      final coordinates = feature['geometry']['coordinates'] as List;
+      final points = [
+        for (final point in coordinates)
+          LatLng(
+            ((point as List)[1] as num).toDouble(),
+            (point[0] as num).toDouble(),
+          ),
+      ];
+      if (points.length < 2) throw OrsClient.badResponse;
+      final summary =
+          (feature['properties'] as Map<String, dynamic>)['summary']
+              as Map<String, dynamic>;
+      return WalkingRoute(
+        points: points,
+        // OpenRouteService omite los valores que son cero.
+        distanceMeters: (summary['distance'] as num? ?? 0).toDouble(),
+        durationSeconds: (summary['duration'] as num? ?? 0).toDouble(),
+      );
+    } on OrsException {
+      rethrow;
+    } catch (_) {
+      throw OrsClient.badResponse;
+    }
   }
 }
