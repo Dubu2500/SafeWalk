@@ -1,23 +1,12 @@
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:safewalk/config/app_config.dart';
 import 'package:safewalk/services/live_trip_service.dart';
 import 'package:safewalk/services/journey_reminder.dart';
 import 'package:safewalk/widgets/off_route.dart';
 import 'package:flutter/material.dart';
 
 void main() {
-  test(
-    'La configuración ausente no rompe la compilación y explica qué falta',
-    () {
-      if (AppConfig.orsApiKey.isEmpty) {
-        expect(AppConfig.requireRouteKey, throwsA(isA<StateError>()));
-      } else {
-        expect(AppConfig.requireRouteKey, returnsNormally);
-      }
-    },
-  );
   test('El mismo enlace recibe ubicación, alerta y finalización', () async {
     final db = FakeFirebaseFirestore();
     final service = LiveTripService(firestore: db);

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -12,6 +13,7 @@ import '../models/destination.dart';
 import '../models/trusted_contact.dart';
 import '../providers/account_provider.dart';
 import '../services/geocoding_service.dart';
+import '../services/ors_client.dart';
 import '../services/route_service.dart';
 import '../services/trip_service.dart';
 import '../services/live_trip_service.dart';
@@ -97,7 +99,7 @@ class _MapScreenState extends State<MapScreen> {
   Future<LatLng> _resolveDestination(LatLng near) async {
     final destination = _destination;
     if (destination == null) {
-      throw Exception('Elige un destino en la pantalla de inicio.');
+      throw const _TripError('Elige un destino en la pantalla de inicio.');
     }
     if (destination.hasLocation) {
       return LatLng(destination.latitude!, destination.longitude!);
@@ -107,7 +109,7 @@ class _MapScreenState extends State<MapScreen> {
       near: near,
     );
     if (places.isEmpty) {
-      throw Exception('No encontramos la dirección de este destino.');
+      throw const _TripError('No encontramos la dirección de este destino.');
     }
     return places.first.point;
   }
@@ -152,14 +154,14 @@ class _MapScreenState extends State<MapScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = error.toString().replaceFirst('Exception: ', '');
+        _error = _messageFor(error);
       });
     }
   }
 
   Future<Position> _currentPosition() async {
     if (!await Geolocator.isLocationServiceEnabled()) {
-      throw Exception('Activa la ubicación de tu celular.');
+      throw const _TripError('Activa la ubicación de tu celular.');
     }
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
@@ -167,11 +169,27 @@ class _MapScreenState extends State<MapScreen> {
     }
     if (permission == LocationPermission.denied ||
         permission == LocationPermission.deniedForever) {
-      throw Exception('SafeWalk necesita permiso de ubicación.');
+      throw const _TripError('SafeWalk necesita permiso de ubicación.');
     }
-    return Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
-    );
+    try {
+      return await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      ).timeout(const Duration(seconds: 20));
+    } on TimeoutException {
+      throw const _TripError(
+        'No pudimos obtener tu ubicación. Revisa que el GPS esté activo '
+        'e intenta de nuevo.',
+      );
+    }
+  }
+
+  // Mensaje entendible para cualquier error al preparar o recalcular la ruta.
+  static String _messageFor(Object error) {
+    if (error is OrsException) return error.message;
+    if (error is _TripError) return error.message;
+    return 'No pudimos preparar tu trayecto. Intenta de nuevo.';
   }
 
   void _listenToPosition() {
@@ -264,7 +282,7 @@ class _MapScreenState extends State<MapScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text(error.toString().replaceFirst('Exception: ', '')),
+            content: Text(_messageFor(error)),
           ),
         );
     } finally {
@@ -642,14 +660,17 @@ class _MapScreenState extends State<MapScreen> {
                           ],
                         ),
                       ),
-                    Positioned(
-                      right: 16,
-                      top: 16,
-                      child: ActionChip(
-                        label: const Text('Simular fuera de ruta'),
-                        onPressed: _route == null ? null : _handleOffRoute,
+                    // Solo para pruebas en modo depuración; no aparece en la
+                    // versión final de la app.
+                    if (kDebugMode)
+                      Positioned(
+                        right: 16,
+                        top: 16,
+                        child: ActionChip(
+                          label: const Text('Simular fuera de ruta'),
+                          onPressed: _route == null ? null : _handleOffRoute,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -715,4 +736,9 @@ class _MapScreenState extends State<MapScreen> {
       ),
     );
   }
+}
+
+class _TripError implements Exception {
+  const _TripError(this.message);
+  final String message;
 }

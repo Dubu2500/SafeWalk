@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../models/destination.dart';
 import '../services/geocoding_service.dart';
+import '../services/ors_client.dart';
 import '../widgets/safewalk_tile_layer.dart';
 
 class PickDestinationScreen extends StatefulWidget {
@@ -81,7 +82,11 @@ class _PickDestinationScreenState extends State<PickDestinationScreen> {
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+      setState(
+        () => _error = error is OrsException
+            ? error.message
+            : 'No se pudo buscar el lugar. Intenta de nuevo.',
+      );
     } finally {
       if (mounted) setState(() => _searching = false);
     }
