@@ -340,14 +340,29 @@ class _MapScreenState extends State<MapScreen> {
         }
         _liveId = null;
       }
-      await TripService(firestore: account.repository.db).saveTrip(
+      final save = TripService(firestore: account.repository.db).saveTrip(
         account.uid,
         destination: _destination?.title ?? 'Destino',
         startedAt: _startedAt,
         arrived: arrived,
       );
+      var synced = true;
+      try {
+        await save.timeout(const Duration(seconds: 10));
+      } on TimeoutException {
+        // Firestore ya guardó el trayecto en el teléfono y lo sube cuando
+        // el servidor responde; no se deja al usuario atorado esperando.
+        synced = false;
+        save.ignore();
+      }
       messenger.showSnackBar(
-        const SnackBar(content: Text('Trayecto guardado.')),
+        SnackBar(
+          content: Text(
+            synced
+                ? 'Trayecto guardado.'
+                : 'Trayecto guardado en el teléfono. Se subirá cuando haya conexión.',
+          ),
+        ),
       );
     } catch (_) {
       messenger.showSnackBar(
