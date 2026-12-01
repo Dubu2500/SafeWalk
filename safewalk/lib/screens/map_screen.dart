@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -411,7 +412,7 @@ class _MapScreenState extends State<MapScreen> {
     }
   }
 
-  Future<void> _shareTrip() async {
+  Future<void> _shareTrip({bool copyOnly = false}) async {
     final location = _myLocation;
     if (location == null || _sharingBusy) return;
     final account = context.read<AccountProvider>();
@@ -450,6 +451,17 @@ class _MapScreenState extends State<MapScreen> {
         setState(() => _liveId = id);
       }
       if (!mounted) return;
+      if (copyOnly) {
+        await Clipboard.setData(ClipboardData(text: _live!.link(_liveId!)));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Enlace del contacto copiado. Ábrelo en el navegador.'),
+            ),
+          );
+        }
+        return;
+      }
       final box = context.findRenderObject() as RenderBox?;
       await SharePlus.instance.share(
         ShareParams(
@@ -661,6 +673,13 @@ class _MapScreenState extends State<MapScreen> {
                             ? 'Compartir viaje'
                             : 'Compartir enlace en vivo',
                       ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _sharingBusy || _myLocation == null
+                          ? null
+                          : () => _shareTrip(copyOnly: true),
+                      icon: const Icon(Icons.copy_rounded),
+                      label: const Text('Copiar enlace del contacto'),
                     ),
                     if (_liveId != null)
                       TextButton(

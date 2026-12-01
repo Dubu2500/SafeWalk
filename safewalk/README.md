@@ -128,3 +128,7 @@ El visor usa Firestore `onSnapshot` y los SDK oficiales de Firebase. La solució
 Esta implementación funciona con el trayecto abierto y el visor del contacto abierto. No garantiza ejecución con la app cerrada o suspendida, ni envía SMS/push automáticamente en segundo plano. El código FCM existente permite recibir notificaciones, pero enviar push desde un servidor es una integración distinta. Ningún mensaje de ayuda se envía automáticamente al número de teléfono: la alerta automática se publica en el enlace que el usuario decidió compartir.
 
 Prueba de integración pendiente de credenciales y despliegue: usar dos dispositivos, compartir el enlace, caminar, comprobar cambios, simular un desvío y esperar los 20 segundos, responder antes del vencimiento en otra prueba, revocar el enlace, finalizar el trayecto y comprobar que ya no puede leerse. Probar también permisos denegados, pérdida de conexión y caducidad.
+
+## Demostración de Rubén con un solo emulador
+
+Consulta [demo/README.md](demo/README.md) para preparar una ruta ORS de 500 a 2000 metros, mover el GPS virtual, comprobar el visor del contacto y producir las capturas y el video de la Entrega 3. No requiere un segundo teléfono ni instalar herramientas en esta Mac.
