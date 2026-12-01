@@ -32,13 +32,13 @@ class OrsException implements Exception {
 /// en un [OrsException] con un mensaje entendible.
 class OrsClient {
   OrsClient({
-    http.Client? client,
+    this.client,
     String? apiKey,
     this.timeout = const Duration(seconds: 20),
-  }) : _client = client,
-       apiKey = (apiKey ?? AppConfig.orsApiKey).trim();
+  }) : apiKey = (apiKey ?? AppConfig.orsApiKey).trim();
 
-  final http.Client? _client;
+  /// Cliente HTTP opcional (las pruebas usan uno simulado).
+  final http.Client? client;
   final String apiKey;
   final Duration timeout;
 
@@ -84,10 +84,10 @@ class OrsClient {
     required String notFound,
   }) async {
     requireKey();
-    final client = _client ?? http.Client();
+    final httpClient = client ?? http.Client();
     final http.Response response;
     try {
-      response = await request(client).timeout(timeout);
+      response = await request(httpClient).timeout(timeout);
     } on TimeoutException {
       throw const OrsException(
         OrsFailure.timeout,
@@ -100,7 +100,7 @@ class OrsClient {
         'No hay conexión a internet. Revisa tu conexión e intenta de nuevo.',
       );
     } finally {
-      if (_client == null) client.close();
+      if (client == null) httpClient.close();
     }
     _checkStatus(response.statusCode, notFound);
     try {
