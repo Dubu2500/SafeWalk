@@ -75,13 +75,4 @@ flutter test
 
 No necesitan Firebase ni la clave: usan servicios simulados.
 
-## Problemas comunes
 
-| Lo que ves | Qué hacer |
-| --- | --- |
-| "Falta configurar la clave de OpenRouteService" | Ejecuta con `--dart-define-from-file=config.local.json` (o con el `launch.json`). |
-| "La clave de OpenRouteService no es válida" | Revisa `ORS_API_KEY` y vuelve a ejecutar la app. |
-| "No se pudo compartir…" | Publica reglas y hosting con `firebase deploy` (paso 2). |
-| La ruta mide miles de km | El emulador está en California: ⋯ → Location → elige un punto en Guadalajara → Set location. |
-
-El botón **Simular fuera de ruta** solo aparece en modo depuración para probar la alerta sin caminar.
